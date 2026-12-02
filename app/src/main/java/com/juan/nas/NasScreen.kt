@@ -351,7 +351,7 @@ fun NasScreen() {
             if (modoSeleccion) {
                 TopAppBar(
                     title = {
-                        Text("${seleccion.size}", fontWeight = FontWeight.SemiBold, color = Acento)
+                        Text("${seleccion.size}", fontWeight = FontWeight.SemiBold, fontSize = 21.sp, color = Acento)
                     },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = AcentoSuave),
                     navigationIcon = {
@@ -361,13 +361,13 @@ fun NasScreen() {
                     },
                     actions = {
                         TextButton(onClick = { seleccion = visibles.map { it.nombre }.toSet() }) {
-                            Text("Todos", color = Acento)
+                            Text("Todos", color = Acento, fontSize = 16.sp)
                         }
                         TextButton(onClick = { descargar(elementos.filter { it.nombre in seleccion }) }) {
-                            Text("Descargar", color = Acento)
+                            Text("Descargar", color = Acento, fontSize = 16.sp)
                         }
                         TextButton(onClick = { compartir(elementos.filter { it.nombre in seleccion }) }) {
-                            Text("Compartir", color = Acento)
+                            Text("Compartir", color = Acento, fontSize = 16.sp)
                         }
                         Box {
                             IconButton(onClick = { menuSeleccion = true }) {
@@ -390,18 +390,18 @@ fun NasScreen() {
                 TopAppBar(
                     title = {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size(10.dp).clip(RoundedCornerShape(3.dp)).background(Acento))
+                            Box(Modifier.size(12.dp).clip(RoundedCornerShape(4.dp)).background(Acento))
                             Spacer(Modifier.width(10.dp))
-                            Text("Mi NAS", fontWeight = FontWeight.SemiBold, fontSize = 18.sp, color = Texto)
+                            Text("Mi NAS", fontWeight = FontWeight.SemiBold, fontSize = 21.sp, color = Texto)
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = Superficie),
                     actions = {
                         TextButton(onClick = { mostrarAjustes = true }) {
-                            Text("Ajustes", color = Texto2)
+                            Text("Ajustes", color = Texto2, fontSize = 16.sp)
                         }
                         TextButton(onClick = { buscarActualizacion() }) {
-                            Text("Actualizar", color = Texto2)
+                            Text("Actualizar", color = Texto2, fontSize = 16.sp)
                         }
                     }
                 )
@@ -415,8 +415,8 @@ fun NasScreen() {
                     contentColor = Superficie,
                     shape = RoundedCornerShape(16.dp),
                     elevation = FloatingActionButtonDefaults.elevation(2.dp, 4.dp, 2.dp, 2.dp),
-                    icon = { Text("+", fontSize = 20.sp) },
-                    text = { Text("Subir", fontWeight = FontWeight.Medium) }
+                    icon = { Text("+", fontSize = 24.sp) },
+                    text = { Text("Subir", fontWeight = FontWeight.Medium, fontSize = 17.sp) }
                 )
             }
         }
@@ -475,7 +475,7 @@ fun NasScreen() {
             ) {
                 if (carpeta.isNotEmpty()) {
                     IconButton(onClick = { cambiarCarpeta(carpeta.substringBeforeLast('/', "")) }) {
-                        Text("‹", fontSize = 28.sp, color = Texto)
+                        Text("‹", fontSize = 32.sp, color = Texto)
                     }
                 } else {
                     Spacer(Modifier.width(12.dp))
@@ -483,7 +483,7 @@ fun NasScreen() {
                 Column(Modifier.weight(1f)) {
                     Text(
                         carpeta.substringAfterLast('/').ifEmpty { "Inicio" },
-                        fontSize = 22.sp,
+                        fontSize = 26.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = Texto,
                         maxLines = 1,
@@ -492,7 +492,7 @@ fun NasScreen() {
                     if (carpeta.isNotEmpty()) {
                         Text(
                             "/$carpeta",
-                            fontSize = 12.sp,
+                            fontSize = 14.sp,
                             color = Texto3,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -501,7 +501,7 @@ fun NasScreen() {
                 }
                 if (!modoSeleccion) {
                     TextButton(onClick = { nombreNueva = ""; mostrarNueva = true }) {
-                        Text("+ Carpeta", color = Acento, fontWeight = FontWeight.Medium)
+                        Text("+ Carpeta", color = Acento, fontWeight = FontWeight.Medium, fontSize = 16.sp)
                     }
                 }
             }
@@ -532,6 +532,7 @@ fun NasScreen() {
                             Text(
                                 if (elementos.isNotEmpty() && filtro.activo) "Ningún archivo coincide con el filtro" else "Carpeta vacía",
                                 color = Texto3,
+                                fontSize = 16.sp,
                                 modifier = Modifier.fillMaxWidth().padding(vertical = 56.dp),
                                 textAlign = TextAlign.Center
                             )

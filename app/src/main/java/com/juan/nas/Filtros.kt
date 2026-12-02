@@ -5,6 +5,28 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.webkit.MimeTypeMap
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -92,38 +114,86 @@ fun aplicarFiltro(elementos: List<Item>, f: Filtro): List<Item> {
     return filtrados.sortedWith(compareBy<Item> { !it.esCarpeta }.then(comparador))
 }
 
+// Lupa dibujada: círculo + mango
+@Composable
+fun IconoLupa(color: Color, tam: Int = 20) {
+    Canvas(Modifier.size(tam.dp)) {
+        val w = size.width
+        val grosor = w * 0.11f
+        drawCircle(color, radius = w * 0.3f, center = Offset(w * 0.43f, w * 0.43f), style = Stroke(grosor))
+        drawLine(color, Offset(w * 0.66f, w * 0.66f), Offset(w * 0.9f, w * 0.9f), strokeWidth = grosor, cap = StrokeCap.Round)
+    }
+}
+
 @Composable
 fun BarraFiltros(filtro: Filtro, onCambio: (Filtro) -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 6.dp)) {
-        OutlinedTextField(
-            value = filtro.texto,
-            onValueChange = { onCambio(filtro.copy(texto = it)) },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            placeholder = { Text("Buscar por nombre", color = Texto3) },
-            leadingIcon = { Text("⌕", fontSize = 20.sp, color = Texto3) },
-            trailingIcon = {
-                if (filtro.texto.isNotEmpty()) {
-                    IconButton(onClick = { onCambio(filtro.copy(texto = "")) }) { Text("✕", color = Texto3) }
+    // El buscador queda escondido detrás de una lupa hasta que se toca
+    var buscando by remember { mutableStateOf(filtro.texto.isNotEmpty()) }
+    val foco = remember { FocusRequester() }
+    val teclado = LocalSoftwareKeyboardController.current
+
+    Column(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 8.dp)) {
+        AnimatedVisibility(
+            visible = buscando,
+            enter = expandVertically() + fadeIn(),
+            exit = shrinkVertically() + fadeOut()
+        ) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 10.dp)
+                    .height(52.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Fondo)
+                    .border(1.dp, Borde, RoundedCornerShape(14.dp))
+                    .padding(start = 16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconoLupa(Texto3, 20)
+                Spacer(Modifier.width(12.dp))
+                BasicTextField(
+                    value = filtro.texto,
+                    onValueChange = { onCambio(filtro.copy(texto = it)) },
+                    singleLine = true,
+                    textStyle = TextStyle(fontSize = 17.sp, color = Texto),
+                    cursorBrush = SolidColor(Acento),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { teclado?.hide() }),
+                    modifier = Modifier.weight(1f).focusRequester(foco),
+                    decorationBox = { campo ->
+                        if (filtro.texto.isEmpty()) Text("Buscar por nombre", fontSize = 17.sp, color = Texto3)
+                        campo()
+                    }
+                )
+                IconButton(onClick = {
+                    onCambio(filtro.copy(texto = ""))
+                    buscando = false
+                    teclado?.hide()
+                }) {
+                    Text("✕", fontSize = 17.sp, color = Texto2)
                 }
-            },
-            shape = RoundedCornerShape(12.dp),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = Fondo,
-                unfocusedContainerColor = Fondo,
-                focusedBorderColor = Acento,
-                unfocusedBorderColor = Borde,
-                cursorColor = Acento
-            )
-        )
+            }
+            LaunchedEffect(Unit) { foco.requestFocus() }
+        }
         Row(
             Modifier
                 .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(top = 6.dp),
+                .horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            if (!buscando) {
+                Box(
+                    Modifier
+                        .size(42.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .border(1.dp, Borde, RoundedCornerShape(12.dp))
+                        .clickable { buscando = true },
+                    contentAlignment = Alignment.Center
+                ) {
+                    IconoLupa(Texto2, 20)
+                }
+            }
             ChipOpciones(
                 etiqueta = if (filtro.tipo == TipoFiltro.TODOS) "Tipo" else filtro.tipo.etiqueta,
                 activo = filtro.tipo != TipoFiltro.TODOS,
@@ -137,14 +207,14 @@ fun BarraFiltros(filtro: Filtro, onCambio: (Filtro) -> Unit) {
                 onElegir = { onCambio(filtro.copy(fecha = FechaFiltro.entries[it])) }
             )
             ChipOpciones(
-                etiqueta = "↕ " + filtro.orden.etiqueta,
+                etiqueta = filtro.orden.etiqueta,
                 activo = filtro.orden != Orden.NOMBRE_ASC,
                 opciones = Orden.entries.map { it.etiqueta },
                 onElegir = { onCambio(filtro.copy(orden = Orden.entries[it])) }
             )
             if (filtro.activo || filtro.orden != Orden.NOMBRE_ASC) {
-                TextButton(onClick = { onCambio(Filtro()) }) {
-                    Text("Limpiar", color = Texto2, fontWeight = FontWeight.Medium)
+                TextButton(onClick = { onCambio(Filtro()); buscando = false }) {
+                    Text("Limpiar", fontSize = 15.sp, color = Texto2, fontWeight = FontWeight.Medium)
                 }
             }
         }
@@ -158,8 +228,9 @@ private fun ChipOpciones(etiqueta: String, activo: Boolean, opciones: List<Strin
         FilterChip(
             selected = activo,
             onClick = { abierto = true },
-            label = { Text("$etiqueta  ▾", fontSize = 13.sp) },
-            shape = RoundedCornerShape(10.dp),
+            label = { Text("$etiqueta  ▾", fontSize = 15.sp) },
+            modifier = Modifier.height(42.dp),
+            shape = RoundedCornerShape(12.dp),
             colors = FilterChipDefaults.filterChipColors(
                 containerColor = Superficie,
                 labelColor = Texto2,
@@ -177,7 +248,7 @@ private fun ChipOpciones(etiqueta: String, activo: Boolean, opciones: List<Strin
         )
         DropdownMenu(expanded = abierto, onDismissRequest = { abierto = false }) {
             opciones.forEachIndexed { i, texto ->
-                DropdownMenuItem(text = { Text(texto) }, onClick = { abierto = false; onElegir(i) })
+                DropdownMenuItem(text = { Text(texto, fontSize = 16.sp) }, onClick = { abierto = false; onElegir(i) })
             }
         }
     }

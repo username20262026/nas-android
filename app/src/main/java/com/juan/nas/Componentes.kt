@@ -31,7 +31,7 @@ fun TarjetaVolumen(v: Volumen, onUsar: () -> Unit) {
     val usado = v.usado ?: 0L
     Column(
         Modifier
-            .width(190.dp)
+            .width(210.dp)
             .alpha(if (v.conectado) 1f else 0.5f)
             .clip(RoundedCornerShape(14.dp))
             .background(if (v.activo) AcentoSuave else Superficie)
@@ -43,7 +43,7 @@ fun TarjetaVolumen(v: Volumen, onUsar: () -> Unit) {
             Text(
                 v.nombre,
                 fontWeight = FontWeight.SemiBold,
-                fontSize = 14.sp,
+                fontSize = 16.sp,
                 color = Texto,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -55,7 +55,7 @@ fun TarjetaVolumen(v: Volumen, onUsar: () -> Unit) {
                     v.conectado -> "Usar"
                     else -> ""
                 },
-                fontSize = 11.sp,
+                fontSize = 13.sp,
                 fontWeight = FontWeight.Medium,
                 color = if (v.activo) Acento else Texto2
             )
@@ -64,10 +64,10 @@ fun TarjetaVolumen(v: Volumen, onUsar: () -> Unit) {
         if (v.conectado && total > 0) {
             Barra((usado.toFloat() / total).coerceIn(0f, 1f), if (v.activo) Acento else Texto3)
             Spacer(Modifier.height(6.dp))
-            Text("${formatoTamano(usado)} de ${formatoTamano(total)}", fontSize = 12.sp, color = Texto2)
-            Text("${formatoTamano(v.libre)} libres", fontSize = 12.sp, color = Texto3)
+            Text("${formatoTamano(usado)} de ${formatoTamano(total)}", fontSize = 14.sp, color = Texto2)
+            Text("${formatoTamano(v.libre)} libres", fontSize = 14.sp, color = Texto3)
         } else {
-            Text("Desconectado", fontSize = 12.sp, color = Texto3)
+            Text("Desconectado", fontSize = 14.sp, color = Texto3)
         }
     }
 }
@@ -100,11 +100,11 @@ fun TarjetaProgreso(titulo: String, detalle: String, progreso: Float?) {
             .border(1.dp, Borde, RoundedCornerShape(12.dp))
             .padding(12.dp)
     ) {
-        Text(titulo, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Texto, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(titulo, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = Texto, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.height(8.dp))
         Barra(progreso)
         Spacer(Modifier.height(6.dp))
-        Text(detalle, fontSize = 12.sp, color = Texto2)
+        Text(detalle, fontSize = 14.sp, color = Texto2)
     }
 }
 
@@ -150,22 +150,22 @@ fun FilaArchivo(
                 )
         ) {
             Row(
-                Modifier.padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
+                Modifier.padding(start = 16.dp, end = 4.dp, top = 14.dp, bottom = 14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
                     Modifier
-                        .size(42.dp)
-                        .clip(RoundedCornerShape(11.dp))
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(13.dp))
                         .background(if (seleccionado) Acento else fondoIco),
                     contentAlignment = Alignment.Center
                 ) {
                     when {
-                        seleccionado -> Text("✓", fontSize = 18.sp, color = Superficie, fontWeight = FontWeight.Bold)
-                        item.esCarpeta -> IconoCarpeta(colorIco)
+                        seleccionado -> Text("✓", fontSize = 20.sp, color = Superficie, fontWeight = FontWeight.Bold)
+                        item.esCarpeta -> IconoCarpeta(colorIco, 24)
                         else -> Text(
                             extension(item.nombre).take(4).uppercase().ifEmpty { "—" },
-                            fontSize = 10.sp,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             color = colorIco,
                             letterSpacing = 0.3.sp
@@ -178,7 +178,7 @@ fun FilaArchivo(
                         item.nombre,
                         color = Texto,
                         fontWeight = FontWeight.Medium,
-                        fontSize = 15.sp,
+                        fontSize = 17.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -186,31 +186,31 @@ fun FilaArchivo(
                     Text(
                         if (item.esCarpeta) "Carpeta" else formatoTamano(item.tamano),
                         color = Texto2,
-                        fontSize = 12.sp
+                        fontSize = 14.sp
                     )
                     if (!item.subido.isNullOrEmpty()) {
                         Text(
                             "Subido: ${formatoFecha(item.subido)}",
                             color = Texto3,
-                            fontSize = 12.sp
+                            fontSize = 14.sp
                         )
                     }
                 }
                 if (!modoSeleccion) {
                     IconButton(onClick = { menu = true }) {
-                        Text("⋮", fontSize = 20.sp, color = Texto3)
+                        Text("⋮", fontSize = 22.sp, color = Texto3)
                     }
                 } else {
                     Spacer(Modifier.width(12.dp))
                 }
             }
-            HorizontalDivider(Modifier.padding(start = 72.dp), thickness = 1.dp, color = Borde)
+            HorizontalDivider(Modifier.padding(start = 78.dp), thickness = 1.dp, color = Borde)
         }
 
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             if (item.esCarpeta) {
                 DropdownMenuItem(
-                    text = { Text("Abrir") },
+                    text = { Text("Abrir", fontSize = 16.sp) },
                     onClick = { menu = false; onAbrir() }
                 )
             } else {
