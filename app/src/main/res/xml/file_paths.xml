@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths>
     <external-files-path name="archivos" path="." />
+    <cache-path name="cache" path="." />
+    <external-path name="descargas" path="Download/NAS" />
 </paths>

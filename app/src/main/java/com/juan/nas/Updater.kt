@@ -9,7 +9,6 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 object Updater {
-    // Cambia TU_USUARIO por tu usuario de GitHub y nas-android por el nombre del repositorio
     const val REPO = "username20262026/nas-android"
 
     data class Release(val version: String, val apkUrl: String)
@@ -17,7 +16,7 @@ object Updater {
     fun ultimaVersion(): Release? {
         val c = URL("https://api.github.com/repos/$REPO/releases/latest").openConnection() as HttpURLConnection
         c.setRequestProperty("Accept", "application/vnd.github+json")
-        c.setRequestProperty/("User-Agent", "NasApp")
+        c.setRequestProperty("User-Agent", "NasApp")
         if (c.responseCode !in 200..299) throw Exception("GitHub respondió ${c.responseCode}")
         val json = JSONObject(c.inputStream.bufferedReader().readText())
         val version = json.getString("tag_name").removePrefix("v")
