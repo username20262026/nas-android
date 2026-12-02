@@ -1,8 +1,12 @@
 package com.juan.nas
 
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.graphics.BitmapFactory
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
 import android.webkit.MimeTypeMap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
@@ -25,23 +29,74 @@ import kotlinx.coroutines.withContext
 import androidx.compose.runtime.rememberCoroutineScope
 import java.io.File
 
-val EXTENSIONES_IMAGEN = listOf("jpg", "jpeg", "png", "gif", "webp", "bmp")
+val EXTENSIONES_IMAGEN = listOf("jpg", "jpeg", "png", "gif", "webp", "bmp", "heic")
 
 fun esImagen(nombre: String): Boolean =
     nombre.substringAfterLast('.', "").lowercase() in EXTENSIONES_IMAGEN
 
-fun abrirConOtraApp(context: Context, nombre: String, datos: ByteArray) {
-    val dir = File(context.cacheDir, "visor").apply { mkdirs() }
-    val archivo = File(dir, nombre)
-    archivo.writeBytes(datos)
+// Carpeta temporal donde se baja el archivo antes de abrirlo (se vacía cada vez)
+fun carpetaAbrir(context: Context): File {
+    val dir = File(context.cacheDir, "abrir")
+    dir.deleteRecursively()
+    dir.mkdirs()
+    return dir
+}
+
+// Abre el archivo con la app que corresponda. Los APK van directo al instalador.
+// Devuelve un mensaje de error, o null si se abrió.
+fun abrirArchivoLocal(context: Context, archivo: File): String? {
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", archivo)
-    val ext = nombre.substringAfterLast('.', "").lowercase()
-    val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: "*/*"
+    val ext = archivo.extension.lowercase()
+    if (ext == "apk") {
+        if (Build.VERSION.SDK_INT >= 26 && !context.packageManager.canRequestPackageInstalls()) {
+            // Primera vez: Android pide permitir instalar apps desde Mi NAS
+            context.startActivity(
+                Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+            return "Activa \"Permitir de esta fuente\" y vuelve a tocar el APK"
+        }
+        Updater.instalar(context, archivo)
+        return null
+    }
+    val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: "application/octet-stream"
     val intent = Intent(Intent.ACTION_VIEW).apply {
         setDataAndType(uri, mime)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
     }
-    context.startActivity(intent)
+    return try {
+        context.startActivity(intent)
+        null
+    } catch (e: ActivityNotFoundException) {
+        "No hay ninguna app en el teléfono para abrir archivos .$ext"
+    }
+}
+
+@Composable
+fun AbriendoDialog(nombre: String, bajado: Long, total: Long, onCancelar: () -> Unit) {
+    val pct = if (total > 0) ((bajado * 100) / total).toInt().coerceIn(0, 100) else 0
+    AlertDialog(
+        onDismissRequest = {},
+        title = { Text("Abriendo", fontWeight = FontWeight.Bold) },
+        text = {
+            Column {
+                Text(nombre, maxLines = 2)
+                Spacer(Modifier.height(12.dp))
+                if (total > 0) {
+                    LinearProgressIndicator(progress = { pct / 100f }, modifier = Modifier.fillMaxWidth(), color = Azul)
+                } else {
+                    LinearProgressIndicator(Modifier.fillMaxWidth(), color = Azul)
+                }
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    if (total > 0) "${formatoTamano(bajado)} de ${formatoTamano(total)} · $pct%" else formatoTamano(bajado),
+                    color = Gris
+                )
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onCancelar) { Text("Cancelar") } }
+    )
 }
 
 @Composable
@@ -98,20 +153,6 @@ fun VisorDialog(ruta: String, nombre: String, onCerrar: () -> Unit) {
                             } else {
                                 Text("No se pudo mostrar la imagen", color = Color.White)
                             }
-                        }
-                        !imagen -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("Este tipo de archivo se abre con otra app", color = Color.White)
-                            Spacer(Modifier.height(12.dp))
-                            Button(onClick = {
-                                scope.launch {
-                                    try {
-                                        val d = withContext(Dispatchers.IO) { descargarBytes(ruta) }
-                                        abrirConOtraApp(context, nombre, d)
-                                    } catch (e: Exception) {
-                                        error = "No se pudo abrir: ${e.message}"
-                                    }
-                                }
-                            }) { Text("Abrir") }
                         }
                     }
                 }

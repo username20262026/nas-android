@@ -109,7 +109,7 @@ fun FilaArchivo(
                 )
             } else {
                 DropdownMenuItem(
-                    text = { Text("Ver") },
+                    text = { Text(if (esImagen(item.nombre)) "Ver" else if (extension(item.nombre) == "apk") "Instalar" else "Abrir") },
                     onClick = { menu = false; onVer() }
                 )
                 DropdownMenuItem(

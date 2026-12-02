@@ -24,7 +24,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -64,6 +66,9 @@ fun NasScreen() {
     var refrescando by remember { mutableStateOf(false) }
     var menuSeleccion by remember { mutableStateOf(false) }
     var pendienteDescarga by remember { mutableStateOf<List<Pair<String, Item>>>(emptyList()) }
+    // Archivo que se está bajando para abrir: nombre, bytes bajados, total
+    var abriendo by remember { mutableStateOf<Triple<String, Long, Long>?>(null) }
+    var trabajoAbrir by remember { mutableStateOf<Job?>(null) }
 
     // Tras pedir permisos (notificaciones / almacenamiento en Android viejo) se descarga igual
     val permisoDescarga = rememberLauncherForActivityResult(
@@ -155,6 +160,45 @@ fun NasScreen() {
         } else {
             pendienteDescarga = archivos
             permisoDescarga.launch(faltan.toTypedArray())
+        }
+    }
+
+    // Imágenes: visor propio. Resto: se baja a la caché y se abre directo (APK -> instalador)
+    fun abrirArchivo(item: Item) {
+        if (esImagen(item.nombre)) {
+            visor = item
+            return
+        }
+        if (trabajoAbrir?.isActive == true) return
+        val ruta = rutaDe(item)
+        abriendo = Triple(item.nombre, 0L, item.tamano ?: -1L)
+        trabajoAbrir = scope.launch {
+            try {
+                val archivo = withContext(Dispatchers.IO) {
+                    val trabajo = coroutineContext[Job]
+                    val destino = File(carpetaAbrir(context), item.nombre)
+                    var ultimoAviso = 0L
+                    destino.outputStream().use { out ->
+                        descargarConProgreso(ruta, out) { bajado, total ->
+                            if (trabajo?.isActive == false) throw CancellationException()
+                            val ahora = System.currentTimeMillis()
+                            if (ahora - ultimoAviso > 150 || bajado == total) {
+                                ultimoAviso = ahora
+                                abriendo = Triple(item.nombre, bajado, if (total > 0) total else item.tamano ?: -1L)
+                            }
+                        }
+                    }
+                    destino
+                }
+                abriendo = null
+                abrirArchivoLocal(context, archivo)?.let { mensaje = it }
+            } catch (e: CancellationException) {
+                mensaje = ""
+            } catch (e: Exception) {
+                mensaje = "❌ No se pudo abrir: ${e.message}"
+            } finally {
+                abriendo = null
+            }
         }
     }
 
@@ -554,7 +598,7 @@ fun NasScreen() {
                         onTocar = { alternarSeleccion(item) },
                         onMantener = { alternarSeleccion(item) },
                         onAbrir = { cambiarCarpeta(rutaDe(item)) },
-                        onVer = { visor = item },
+                        onVer = { abrirArchivo(item) },
                         onDescargar = { descargar(listOf(item)) },
                         onEliminar = { aBorrar = listOf(item) },
                         onMover = { aMover = listOf(item) },
@@ -653,6 +697,10 @@ fun NasScreen() {
             },
             onCerrar = { aMover = emptyList() }
         )
+    }
+
+    abriendo?.let { (nombre, bajado, total) ->
+        AbriendoDialog(nombre, bajado, total, onCancelar = { trabajoAbrir?.cancel(); abriendo = null })
     }
 
     visor?.let { item ->
