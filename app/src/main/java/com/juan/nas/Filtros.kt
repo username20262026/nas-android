@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import java.io.File
 import java.time.LocalDate
@@ -93,23 +94,26 @@ fun aplicarFiltro(elementos: List<Item>, f: Filtro): List<Item> {
 
 @Composable
 fun BarraFiltros(filtro: Filtro, onCambio: (Filtro) -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(top = 10.dp)) {
+    Column(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 6.dp)) {
         OutlinedTextField(
             value = filtro.texto,
             onValueChange = { onCambio(filtro.copy(texto = it)) },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
-            placeholder = { Text("🔍 Buscar por nombre...") },
+            placeholder = { Text("Buscar por nombre", color = Texto3) },
+            leadingIcon = { Text("⌕", fontSize = 20.sp, color = Texto3) },
             trailingIcon = {
                 if (filtro.texto.isNotEmpty()) {
-                    TextButton(onClick = { onCambio(filtro.copy(texto = "")) }) { Text("✕", color = Gris) }
+                    IconButton(onClick = { onCambio(filtro.copy(texto = "")) }) { Text("✕", color = Texto3) }
                 }
             },
             shape = RoundedCornerShape(12.dp),
             colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = Color.White,
-                unfocusedContainerColor = Color.White,
-                focusedBorderColor = Morado
+                focusedContainerColor = Fondo,
+                unfocusedContainerColor = Fondo,
+                focusedBorderColor = Acento,
+                unfocusedBorderColor = Borde,
+                cursorColor = Acento
             )
         )
         Row(
@@ -140,7 +144,7 @@ fun BarraFiltros(filtro: Filtro, onCambio: (Filtro) -> Unit) {
             )
             if (filtro.activo || filtro.orden != Orden.NOMBRE_ASC) {
                 TextButton(onClick = { onCambio(Filtro()) }) {
-                    Text("Limpiar", color = Naranja, fontWeight = FontWeight.Bold)
+                    Text("Limpiar", color = Texto2, fontWeight = FontWeight.Medium)
                 }
             }
         }
@@ -154,10 +158,21 @@ private fun ChipOpciones(etiqueta: String, activo: Boolean, opciones: List<Strin
         FilterChip(
             selected = activo,
             onClick = { abierto = true },
-            label = { Text("$etiqueta ▾") },
+            label = { Text("$etiqueta  ▾", fontSize = 13.sp) },
+            shape = RoundedCornerShape(10.dp),
             colors = FilterChipDefaults.filterChipColors(
-                containerColor = Color.White,
-                selectedContainerColor = Color(0xFFE4DCFF)
+                containerColor = Superficie,
+                labelColor = Texto2,
+                selectedContainerColor = AcentoSuave,
+                selectedLabelColor = Acento
+            ),
+            border = FilterChipDefaults.filterChipBorder(
+                enabled = true,
+                selected = activo,
+                borderColor = Borde,
+                selectedBorderColor = Acento.copy(alpha = 0.4f),
+                borderWidth = 1.dp,
+                selectedBorderWidth = 1.dp
             )
         )
         DropdownMenu(expanded = abierto, onDismissRequest = { abierto = false }) {

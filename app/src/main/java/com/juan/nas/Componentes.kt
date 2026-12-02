@@ -1,7 +1,15 @@
 @file:OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 package com.juan.nas
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
@@ -16,6 +24,101 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+
+@Composable
+fun TarjetaVolumen(v: Volumen, onUsar: () -> Unit) {
+    val total = v.total ?: 0L
+    val usado = v.usado ?: 0L
+    Column(
+        Modifier
+            .width(190.dp)
+            .alpha(if (v.conectado) 1f else 0.5f)
+            .clip(RoundedCornerShape(14.dp))
+            .background(if (v.activo) AcentoSuave else Superficie)
+            .border(1.dp, if (v.activo) Acento.copy(alpha = 0.5f) else Borde, RoundedCornerShape(14.dp))
+            .clickable(enabled = v.conectado && !v.activo, onClick = onUsar)
+            .padding(14.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                v.nombre,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 14.sp,
+                color = Texto,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                when {
+                    v.activo -> "En uso"
+                    v.conectado -> "Usar"
+                    else -> ""
+                },
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Medium,
+                color = if (v.activo) Acento else Texto2
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+        if (v.conectado && total > 0) {
+            Barra((usado.toFloat() / total).coerceIn(0f, 1f), if (v.activo) Acento else Texto3)
+            Spacer(Modifier.height(6.dp))
+            Text("${formatoTamano(usado)} de ${formatoTamano(total)}", fontSize = 12.sp, color = Texto2)
+            Text("${formatoTamano(v.libre)} libres", fontSize = 12.sp, color = Texto3)
+        } else {
+            Text("Desconectado", fontSize = 12.sp, color = Texto3)
+        }
+    }
+}
+
+// Barra de progreso fina; progreso null = indeterminada
+@Composable
+fun Barra(progreso: Float?, color: Color = Acento) {
+    val mod = Modifier.fillMaxWidth().height(4.dp)
+    if (progreso == null) {
+        LinearProgressIndicator(mod, color = color, trackColor = Borde, strokeCap = StrokeCap.Round)
+    } else {
+        LinearProgressIndicator(
+            progress = { progreso },
+            modifier = mod,
+            color = color,
+            trackColor = Borde,
+            strokeCap = StrokeCap.Round,
+            gapSize = 0.dp,
+            drawStopIndicator = {}
+        )
+    }
+}
+
+@Composable
+fun TarjetaProgreso(titulo: String, detalle: String, progreso: Float?) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .border(1.dp, Borde, RoundedCornerShape(12.dp))
+            .padding(12.dp)
+    ) {
+        Text(titulo, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Texto, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Spacer(Modifier.height(8.dp))
+        Barra(progreso)
+        Spacer(Modifier.height(6.dp))
+        Text(detalle, fontSize = 12.sp, color = Texto2)
+    }
+}
+
+// Carpeta dibujada (sin depender de emojis ni librerías de íconos)
+@Composable
+fun IconoCarpeta(color: Color, tam: Int = 20) {
+    Canvas(Modifier.size(tam.dp)) {
+        val w = size.width
+        val h = size.height
+        val r = CornerRadius(w * 0.12f)
+        drawRoundRect(color, topLeft = Offset(0f, h * 0.18f), size = Size(w * 0.48f, h * 0.2f), cornerRadius = r)
+        drawRoundRect(color, topLeft = Offset(0f, h * 0.28f), size = Size(w, h * 0.6f), cornerRadius = r)
+    }
+}
 
 @Composable
 fun FilaArchivo(
@@ -33,72 +136,75 @@ fun FilaArchivo(
     onCompartir: () -> Unit
 ) {
     var menu by remember { mutableStateOf(false) }
-    val rojo = Color(0xFFB91C1C)
+    val rojo = Rojo
+    val (fondoIco, colorIco) = coloresTipo(item)
 
-    Box(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
-        Card(
-            modifier = Modifier
+    Box(Modifier.fillMaxWidth()) {
+        Column(
+            Modifier
                 .fillMaxWidth()
+                .background(if (seleccionado) AcentoSuave else Superficie)
                 .combinedClickable(
                     onClick = { if (modoSeleccion) onTocar() else if (item.esCarpeta) onAbrir() else onVer() },
                     onLongClick = { if (modoSeleccion) onTocar() else onMantener() }
-                ),
-            colors = CardDefaults.cardColors(
-                containerColor = if (seleccionado) Color(0xFFE4DCFF) else Color.White
-            ),
-            elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
-            shape = RoundedCornerShape(16.dp)
+                )
         ) {
             Row(
-                Modifier.padding(14.dp),
+                Modifier.padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
                     Modifier
-                        .size(44.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(
-                            when {
-                                seleccionado -> Verde
-                                item.esCarpeta -> Naranja
-                                else -> Azul
-                            }
-                        ),
+                        .size(42.dp)
+                        .clip(RoundedCornerShape(11.dp))
+                        .background(if (seleccionado) Acento else fondoIco),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        if (seleccionado) "✔" else if (item.esCarpeta) "📁" else "📄",
-                        fontSize = 20.sp,
-                        color = Color.White
-                    )
+                    when {
+                        seleccionado -> Text("✓", fontSize = 18.sp, color = Superficie, fontWeight = FontWeight.Bold)
+                        item.esCarpeta -> IconoCarpeta(colorIco)
+                        else -> Text(
+                            extension(item.nombre).take(4).uppercase().ifEmpty { "—" },
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = colorIco,
+                            letterSpacing = 0.3.sp
+                        )
+                    }
                 }
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
                         item.nombre,
-                        fontWeight = FontWeight.SemiBold,
+                        color = Texto,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 15.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                    Spacer(Modifier.height(2.dp))
                     Text(
                         if (item.esCarpeta) "Carpeta" else formatoTamano(item.tamano),
-                        color = Gris,
-                        fontSize = 13.sp
+                        color = Texto2,
+                        fontSize = 12.sp
                     )
                     if (!item.subido.isNullOrEmpty()) {
                         Text(
                             "Subido: ${formatoFecha(item.subido)}",
-                            color = Gris,
+                            color = Texto3,
                             fontSize = 12.sp
                         )
                     }
                 }
                 if (!modoSeleccion) {
                     IconButton(onClick = { menu = true }) {
-                        Text("⋮", fontSize = 22.sp, color = Gris)
+                        Text("⋮", fontSize = 20.sp, color = Texto3)
                     }
+                } else {
+                    Spacer(Modifier.width(12.dp))
                 }
             }
+            HorizontalDivider(Modifier.padding(start = 72.dp), thickness = 1.dp, color = Borde)
         }
 
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {

@@ -9,7 +9,12 @@ import android.os.Build
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -69,6 +74,16 @@ fun NasScreen() {
     // Archivo que se está bajando para abrir: nombre, bytes bajados, total
     var abriendo by remember { mutableStateOf<Triple<String, Long, Long>?>(null) }
     var trabajoAbrir by remember { mutableStateOf<Job?>(null) }
+    val snackbar = remember { SnackbarHostState() }
+
+    // Los mensajes se muestran como aviso flotante abajo
+    LaunchedEffect(mensaje) {
+        if (mensaje.isEmpty()) return@LaunchedEffect
+        val texto = mensaje
+        snackbar.currentSnackbarData?.dismiss()
+        snackbar.showSnackbar(texto.trimStart('✅', '❌', ' '))
+        if (mensaje == texto) mensaje = ""
+    }
 
     // Tras pedir permisos (notificaciones / almacenamiento en Android viejo) se descarga igual
     val permisoDescarga = rememberLauncherForActivityResult(
@@ -234,7 +249,7 @@ fun NasScreen() {
             cargando = true
             try {
                 withContext(Dispatchers.IO) { items.forEach { borrarRemoto(rutaDe(it)) } }
-                mensaje = "🗑 Eliminados: ${items.size}"
+                mensaje = "Eliminados: ${items.size}"
                 seleccion = emptySet()
                 recarga++
             } catch (e: Exception) {
@@ -326,32 +341,37 @@ fun NasScreen() {
     }
 
     Scaffold(
-        containerColor = Fondo,
+        containerColor = Superficie,
+        snackbarHost = {
+            SnackbarHost(snackbar) {
+                Snackbar(it, containerColor = Texto, contentColor = Superficie, shape = RoundedCornerShape(12.dp))
+            }
+        },
         topBar = {
             if (modoSeleccion) {
                 TopAppBar(
                     title = {
-                        Text("${seleccion.size}", fontWeight = FontWeight.Bold, color = Color.White)
+                        Text("${seleccion.size}", fontWeight = FontWeight.SemiBold, color = Acento)
                     },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Naranja),
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = AcentoSuave),
                     navigationIcon = {
-                        TextButton(onClick = { seleccion = emptySet() }) {
-                            Text("✕", color = Color.White, fontWeight = FontWeight.Bold)
+                        IconButton(onClick = { seleccion = emptySet() }) {
+                            Text("✕", color = Texto, fontSize = 18.sp)
                         }
                     },
                     actions = {
                         TextButton(onClick = { seleccion = visibles.map { it.nombre }.toSet() }) {
-                            Text("Todos", color = Color.White)
+                            Text("Todos", color = Acento)
                         }
                         TextButton(onClick = { descargar(elementos.filter { it.nombre in seleccion }) }) {
-                            Text("Descargar", color = Color.White)
+                            Text("Descargar", color = Acento)
                         }
                         TextButton(onClick = { compartir(elementos.filter { it.nombre in seleccion }) }) {
-                            Text("Compartir", color = Color.White)
+                            Text("Compartir", color = Acento)
                         }
                         Box {
-                            TextButton(onClick = { menuSeleccion = true }) {
-                                Text("⋮", color = Color.White, fontSize = 20.sp)
+                            IconButton(onClick = { menuSeleccion = true }) {
+                                Text("⋮", color = Acento, fontSize = 20.sp)
                             }
                             DropdownMenu(expanded = menuSeleccion, onDismissRequest = { menuSeleccion = false }) {
                                 DropdownMenuItem(
@@ -359,7 +379,7 @@ fun NasScreen() {
                                     onClick = { menuSeleccion = false; aMover = elementos.filter { it.nombre in seleccion } }
                                 )
                                 DropdownMenuItem(
-                                    text = { Text("Eliminar", color = Color(0xFFB91C1C)) },
+                                    text = { Text("Eliminar", color = Rojo) },
                                     onClick = { menuSeleccion = false; aBorrar = elementos.filter { it.nombre in seleccion } }
                                 )
                             }
@@ -368,14 +388,20 @@ fun NasScreen() {
                 )
             } else {
                 TopAppBar(
-                    title = { Text("Mi NAS", fontWeight = FontWeight.Bold, color = Color.White) },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Morado),
+                    title = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(10.dp).clip(RoundedCornerShape(3.dp)).background(Acento))
+                            Spacer(Modifier.width(10.dp))
+                            Text("Mi NAS", fontWeight = FontWeight.SemiBold, fontSize = 18.sp, color = Texto)
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Superficie),
                     actions = {
                         TextButton(onClick = { mostrarAjustes = true }) {
-                            Text("Ajustes", color = Color.White)
+                            Text("Ajustes", color = Texto2)
                         }
                         TextButton(onClick = { buscarActualizacion() }) {
-                            Text("Actualizar", color = Color.White)
+                            Text("Actualizar", color = Texto2)
                         }
                     }
                 )
@@ -385,10 +411,12 @@ fun NasScreen() {
             if (!modoSeleccion) {
                 ExtendedFloatingActionButton(
                     onClick = { selector.launch("*/*") },
-                    containerColor = Naranja,
-                    contentColor = Color.White,
-                    icon = { Text("⬆") },
-                    text = { Text("Subir") }
+                    containerColor = Acento,
+                    contentColor = Superficie,
+                    shape = RoundedCornerShape(16.dp),
+                    elevation = FloatingActionButtonDefaults.elevation(2.dp, 4.dp, 2.dp, 2.dp),
+                    icon = { Text("+", fontSize = 20.sp) },
+                    text = { Text("Subir", fontWeight = FontWeight.Medium) }
                 )
             }
         }
@@ -396,179 +424,97 @@ fun NasScreen() {
         Column(
             Modifier
                 .padding(padding)
-                .padding(horizontal = 16.dp)
                 .fillMaxSize()
         ) {
+            // Discos: tocar uno conectado lo activa
             Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.padding(vertical = 12.dp)
+                Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 volumenes.forEach { v ->
-                    val color = when {
-                        v.activo -> Verde
-                        v.conectado -> Azul
-                        else -> Gris
-                    }
-                    Button(
-                        onClick = {
-                            scope.launch {
-                                try {
-                                    withContext(Dispatchers.IO) { activarVolumenRemoto(v.id) }
-                                    cambiarCarpeta("")
-                                    recarga++
-                                } catch (e: Exception) {
-                                    mensaje = "No se pudo cambiar: ${e.message}"
-                                }
+                    TarjetaVolumen(v) {
+                        scope.launch {
+                            try {
+                                withContext(Dispatchers.IO) { activarVolumenRemoto(v.id) }
+                                cambiarCarpeta("")
+                                recarga++
+                            } catch (e: Exception) {
+                                mensaje = "No se pudo cambiar: ${e.message}"
                             }
-                        },
-                        enabled = v.conectado && !v.activo,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = color,
-                            disabledContainerColor = color,
-                            disabledContentColor = Color.White
-                        ),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Text(v.nombre + if (v.activo) "  ✔" else "")
-                    }
-                }
-            }
-
-            volumenes.filter { it.conectado && it.total != null }.forEach { v ->
-                val total = v.total ?: 1L
-                val usado = v.usado ?: 0L
-                val libre = v.libre ?: 0L
-                Card(
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Column(Modifier.padding(12.dp)) {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text(v.nombre, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                            Text(
-                                "${formatoTamano(usado)} de ${formatoTamano(total)}",
-                                color = Gris,
-                                fontSize = 13.sp
-                            )
                         }
-                        Spacer(Modifier.height(6.dp))
-                        LinearProgressIndicator(
-                            progress = { (usado.toFloat() / total.toFloat()).coerceIn(0f, 1f) },
-                            modifier = Modifier.fillMaxWidth(),
-                            color = if (v.activo) Verde else Azul
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Text("Libre: ${formatoTamano(libre)}", color = Gris, fontSize = 12.sp)
                     }
                 }
             }
 
             if (subida.activa) {
-                Card(
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Column(Modifier.padding(12.dp)) {
-                        Text(
-                            "Subiendo ${subida.hechos + 1} de ${subida.total}: ${subida.actual}",
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Spacer(Modifier.height(6.dp))
-                        LinearProgressIndicator(
-                            progress = { subida.porcentaje / 100f },
-                            modifier = Modifier.fillMaxWidth(),
-                            color = Naranja
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Text("${subida.porcentaje}%", color = Gris, fontSize = 12.sp)
-                    }
-                }
+                TarjetaProgreso(
+                    titulo = "Subiendo ${subida.hechos + 1} de ${subida.total} · ${subida.actual}",
+                    detalle = "${subida.porcentaje}%",
+                    progreso = subida.porcentaje / 100f
+                )
             }
 
             if (descarga.activa) {
-                Card(
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Column(Modifier.padding(12.dp)) {
+                TarjetaProgreso(
+                    titulo = (if (descarga.cantidad > 1) "Descargando ${descarga.indice} de ${descarga.cantidad} · " else "Descargando · ") +
+                        descarga.actual,
+                    detalle = if (descarga.total > 0)
+                        "${formatoTamano(descarga.bajado)} de ${formatoTamano(descarga.total)} · ${descarga.porcentaje}%"
+                    else formatoTamano(descarga.bajado),
+                    progreso = if (descarga.total > 0) descarga.porcentaje / 100f else null
+                )
+            }
+
+            // Carpeta actual
+            Row(
+                Modifier.fillMaxWidth().padding(start = 4.dp, end = 8.dp, top = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (carpeta.isNotEmpty()) {
+                    IconButton(onClick = { cambiarCarpeta(carpeta.substringBeforeLast('/', "")) }) {
+                        Text("‹", fontSize = 28.sp, color = Texto)
+                    }
+                } else {
+                    Spacer(Modifier.width(12.dp))
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        carpeta.substringAfterLast('/').ifEmpty { "Inicio" },
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Texto,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (carpeta.isNotEmpty()) {
                         Text(
-                            (if (descarga.cantidad > 1) "Descargando ${descarga.indice} de ${descarga.cantidad}: " else "Descargando: ") +
-                                descarga.actual,
-                            fontWeight = FontWeight.SemiBold,
+                            "/$carpeta",
+                            fontSize = 12.sp,
+                            color = Texto3,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
-                        Spacer(Modifier.height(6.dp))
-                        if (descarga.total > 0) {
-                            LinearProgressIndicator(
-                                progress = { descarga.porcentaje / 100f },
-                                modifier = Modifier.fillMaxWidth(),
-                                color = Azul
-                            )
-                        } else {
-                            LinearProgressIndicator(Modifier.fillMaxWidth(), color = Azul)
-                        }
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            if (descarga.total > 0)
-                                "${formatoTamano(descarga.bajado)} de ${formatoTamano(descarga.total)} · ${descarga.porcentaje}%"
-                            else formatoTamano(descarga.bajado),
-                            color = Gris,
-                            fontSize = 12.sp
-                        )
+                    }
+                }
+                if (!modoSeleccion) {
+                    TextButton(onClick = { nombreNueva = ""; mostrarNueva = true }) {
+                        Text("+ Carpeta", color = Acento, fontWeight = FontWeight.Medium)
                     }
                 }
             }
 
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = Color.White),
-                shape = RoundedCornerShape(14.dp)
-            ) {
-                Row(
-                    Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (carpeta.isNotEmpty()) {
-                        TextButton(onClick = { cambiarCarpeta(carpeta.substringBeforeLast('/', "")) }) {
-                            Text("⬅ Atrás", color = Morado, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                    Text(
-                        "/$carpeta",
-                        color = Gris,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f).padding(horizontal = 8.dp)
-                    )
-                    if (!modoSeleccion) {
-                        TextButton(onClick = { nombreNueva = ""; mostrarNueva = true }) {
-                            Text("+ Carpeta", color = Naranja, fontWeight = FontWeight.Bold)
-                        }
-                    }
+            Box(Modifier.padding(horizontal = 16.dp)) {
+                BarraFiltros(filtro = filtro, onCambio = { filtro = it })
+            }
+
+            // Altura fija para que la lista no salte al aparecer la barra de carga
+            Box(Modifier.fillMaxWidth().height(2.dp).padding(horizontal = 16.dp)) {
+                if (cargando && !refrescando) {
+                    LinearProgressIndicator(Modifier.fillMaxSize(), color = Acento, trackColor = Borde)
                 }
-            }
-
-            BarraFiltros(filtro = filtro, onCambio = { filtro = it })
-
-            if (cargando && !refrescando) {
-                LinearProgressIndicator(
-                    Modifier.fillMaxWidth().padding(top = 10.dp),
-                    color = Naranja
-                )
-            }
-            if (mensaje.isNotEmpty()) {
-                Text(
-                    mensaje,
-                    modifier = Modifier.padding(vertical = 8.dp),
-                    color = Morado,
-                    fontWeight = FontWeight.SemiBold
-                )
             }
 
             // Deslizar hacia abajo recarga volúmenes y la carpeta actual
@@ -577,36 +523,37 @@ fun NasScreen() {
                 onRefresh = { refrescando = true; recarga++ },
                 modifier = Modifier.weight(1f).fillMaxWidth()
             ) {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(top = 8.dp, bottom = 90.dp)
-            ) {
-                if (visibles.isEmpty() && !cargando) {
-                    item {
-                        Text(
-                            if (elementos.isNotEmpty() && filtro.activo) "Ningún archivo coincide con el filtro" else "Carpeta vacía",
-                            color = Gris,
-                            modifier = Modifier.padding(12.dp)
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(top = 4.dp, bottom = 96.dp)
+                ) {
+                    if (visibles.isEmpty() && !cargando) {
+                        item {
+                            Text(
+                                if (elementos.isNotEmpty() && filtro.activo) "Ningún archivo coincide con el filtro" else "Carpeta vacía",
+                                color = Texto3,
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 56.dp),
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
+                    items(visibles, key = { it.nombre }) { item ->
+                        FilaArchivo(
+                            item = item,
+                            seleccionado = item.nombre in seleccion,
+                            modoSeleccion = modoSeleccion,
+                            onTocar = { alternarSeleccion(item) },
+                            onMantener = { alternarSeleccion(item) },
+                            onAbrir = { cambiarCarpeta(rutaDe(item)) },
+                            onVer = { abrirArchivo(item) },
+                            onDescargar = { descargar(listOf(item)) },
+                            onEliminar = { aBorrar = listOf(item) },
+                            onMover = { aMover = listOf(item) },
+                            onDetalles = { detalle = item },
+                            onCompartir = { compartir(listOf(item)) }
                         )
                     }
                 }
-                items(visibles, key = { it.nombre }) { item ->
-                    FilaArchivo(
-                        item = item,
-                        seleccionado = item.nombre in seleccion,
-                        modoSeleccion = modoSeleccion,
-                        onTocar = { alternarSeleccion(item) },
-                        onMantener = { alternarSeleccion(item) },
-                        onAbrir = { cambiarCarpeta(rutaDe(item)) },
-                        onVer = { abrirArchivo(item) },
-                        onDescargar = { descargar(listOf(item)) },
-                        onEliminar = { aBorrar = listOf(item) },
-                        onMover = { aMover = listOf(item) },
-                        onDetalles = { detalle = item },
-                        onCompartir = { compartir(listOf(item)) }
-                    )
-                }
-            }
             }
         }
     }
@@ -720,7 +667,7 @@ fun NasScreen() {
             confirmButton = {
                 Button(
                     onClick = { aBorrar = emptyList(); borrarItems(lista) },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB91C1C))
+                    colors = ButtonDefaults.buttonColors(containerColor = Rojo), shape = RoundedCornerShape(10.dp)
                 ) { Text("Eliminar") }
             },
             dismissButton = {
@@ -782,7 +729,7 @@ fun NasScreen() {
             confirmButton = {
                 Button(
                     onClick = { actualizar(rel) },
-                    colors = ButtonDefaults.buttonColors(containerColor = Verde)
+                    shape = RoundedCornerShape(10.dp)
                 ) { Text("Actualizar") }
             },
             dismissButton = {

@@ -1,6 +1,12 @@
 package com.juan.nas
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
@@ -37,25 +43,31 @@ fun CarpetaPicker(
         title = { Text(titulo, fontWeight = FontWeight.Bold) },
         text = {
             Column {
-                Text("Destino: /$dir", color = Gris)
+                Text("Destino: /$dir", color = Texto2, fontSize = 13.sp)
                 if (dir.isNotEmpty()) {
-                    TextButton(onClick = { dir = dir.substringBeforeLast('/', "") }) {
-                        Text("⬅ Subir un nivel", color = Morado, fontWeight = FontWeight.Bold)
+                    TextButton(onClick = { dir = dir.substringBeforeLast('/', "") }, contentPadding = PaddingValues(0.dp)) {
+                        Text("‹ Subir un nivel", color = Acento, fontWeight = FontWeight.Medium)
                     }
                 }
                 if (error.isNotEmpty()) {
-                    Text(error, color = Color(0xFFB91C1C))
+                    Text(error, color = Rojo)
                 }
                 if (carpetas.isEmpty() && error.isEmpty()) {
-                    Text("Sin subcarpetas aquí", color = Gris, modifier = Modifier.padding(vertical = 8.dp))
+                    Text("Sin subcarpetas aquí", color = Texto3, modifier = Modifier.padding(vertical = 8.dp))
                 }
                 LazyColumn(Modifier.height(280.dp)) {
                     items(carpetas) { c ->
-                        TextButton(
-                            onClick = { dir = if (dir.isEmpty()) c.nombre else "$dir/${c.nombre}" },
-                            modifier = Modifier.fillMaxWidth()
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable { dir = if (dir.isEmpty()) c.nombre else "$dir/${c.nombre}" }
+                                .padding(horizontal = 8.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("📁 ${c.nombre}", modifier = Modifier.fillMaxWidth())
+                            IconoCarpeta(Color(0xFFD97706), 18)
+                            Spacer(Modifier.width(12.dp))
+                            Text(c.nombre, color = Texto, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
@@ -64,7 +76,7 @@ fun CarpetaPicker(
         confirmButton = {
             Button(
                 onClick = { onElegir(dir) },
-                colors = ButtonDefaults.buttonColors(containerColor = Verde)
+                shape = RoundedCornerShape(10.dp)
             ) { Text("Mover aquí") }
         },
         dismissButton = {
