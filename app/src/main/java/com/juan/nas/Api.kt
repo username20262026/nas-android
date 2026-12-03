@@ -13,7 +13,7 @@ import java.net.URL
 import java.net.URLEncoder
 
 // Dirección dentro de casa y dirección remota (HTTPS por Caddy)
-const val BASE_LOCAL = "http://192.168.100.38:8000"
+const val BASE_LOCAL = "http://192.168.100.90:8000"
 const val BASE_REMOTA = "https://nass993.duckdns.org"
 
 // Se llena al arrancar desde las preferencias guardadas en el teléfono
