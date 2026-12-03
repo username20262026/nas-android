@@ -133,7 +133,8 @@ fun FilaArchivo(
     onEliminar: () -> Unit,
     onMover: () -> Unit,
     onDetalles: () -> Unit,
-    onCompartir: () -> Unit
+    onCompartir: () -> Unit,
+    onEnlace: () -> Unit
 ) {
     var menu by remember { mutableStateOf(false) }
     val rojo = Rojo
@@ -183,11 +184,27 @@ fun FilaArchivo(
                         overflow = TextOverflow.Ellipsis
                     )
                     Spacer(Modifier.height(2.dp))
-                    Text(
-                        if (item.esCarpeta) "Carpeta" else formatoTamano(item.tamano),
-                        color = Texto2,
-                        fontSize = 14.sp
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            if (item.esCarpeta) "Carpeta" else formatoTamano(item.tamano),
+                            color = Texto2,
+                            fontSize = 14.sp
+                        )
+                        if (item.publico != null) {
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                "Público",
+                                color = Acento,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(20.dp))
+                                    .background(AcentoSuave)
+                                    .clickable(enabled = !modoSeleccion, onClick = onEnlace)
+                                    .padding(horizontal = 8.dp, vertical = 1.dp)
+                            )
+                        }
+                    }
                     if (!item.subido.isNullOrEmpty()) {
                         Text(
                             "Subido: ${formatoFecha(item.subido)}",
@@ -228,6 +245,10 @@ fun FilaArchivo(
                 )
             }
             DropdownMenuItem(
+                text = { Text(if (item.publico != null) "Ver enlace público" else "Crear enlace público") },
+                onClick = { menu = false; onEnlace() }
+            )
+            DropdownMenuItem(
                 text = { Text("Seleccionar") },
                 onClick = { menu = false; onMantener() }
             )
@@ -245,4 +266,69 @@ fun FilaArchivo(
             )
         }
     }
+}
+
+// Ventana con el enlace público de un archivo o carpeta
+@Composable
+fun EnlaceDialog(
+    item: Item,
+    url: String,
+    onCopiar: () -> Unit,
+    onCompartir: () -> Unit,
+    onAbrir: () -> Unit,
+    onQuitar: () -> Unit,
+    onCerrar: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onCerrar,
+        containerColor = Superficie,
+        shape = RoundedCornerShape(20.dp),
+        title = { Text("Enlace público", fontWeight = FontWeight.SemiBold) },
+        text = {
+            Column {
+                Text(item.nombre, fontWeight = FontWeight.Medium, color = Texto, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "Cualquiera con este enlace puede ver y descargar " +
+                        (if (item.esCarpeta) "esta carpeta y todo lo que contiene" else "este archivo") +
+                        ", sin token. Pégalo en un chat de IA para que lo lea, igual que un enlace de GitHub.",
+                    fontSize = 14.sp,
+                    color = Texto2,
+                    lineHeight = 20.sp
+                )
+                Spacer(Modifier.height(14.dp))
+                Text(
+                    url,
+                    fontSize = 14.sp,
+                    color = Texto,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Fondo)
+                        .border(1.dp, Borde, RoundedCornerShape(12.dp))
+                        .clickable(onClick = onCopiar)
+                        .padding(12.dp)
+                )
+                Spacer(Modifier.height(14.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = onCopiar,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.weight(1f)
+                    ) { Text("Copiar") }
+                    OutlinedButton(
+                        onClick = onCompartir,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.weight(1f)
+                    ) { Text("Enviar") }
+                }
+                Spacer(Modifier.height(4.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    TextButton(onClick = onQuitar) { Text("Dejar de compartir", color = Rojo) }
+                    TextButton(onClick = onAbrir) { Text("Abrir") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onCerrar) { Text("Cerrar") } }
+    )
 }

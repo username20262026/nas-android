@@ -74,6 +74,8 @@ fun NasScreen() {
     // Archivo que se está bajando para abrir: nombre, bytes bajados, total
     var abriendo by remember { mutableStateOf<Triple<String, Long, Long>?>(null) }
     var trabajoAbrir by remember { mutableStateOf<Job?>(null) }
+    // Enlace público abierto en la ventana: el elemento y su URL
+    var enlace by remember { mutableStateOf<Pair<Item, String>?>(null) }
     val snackbar = remember { SnackbarHostState() }
 
     // Los mensajes se muestran como aviso flotante abajo
@@ -244,6 +246,36 @@ fun NasScreen() {
         }
     }
 
+    // Crea el enlace público (o recupera el existente) y lo muestra
+    fun abrirEnlace(item: Item) {
+        item.publico?.let { enlace = item to it; return }
+        scope.launch {
+            cargando = true
+            try {
+                val url = withContext(Dispatchers.IO) { hacerPublicoRemoto(rutaDe(item)) }
+                elementos = elementos.map { if (it.nombre == item.nombre) it.copy(publico = url) else it }
+                seleccion = emptySet()
+                enlace = item.copy(publico = url) to url
+            } catch (e: Exception) {
+                mensaje = "❌ No se pudo crear el enlace: ${e.message}"
+            }
+            cargando = false
+        }
+    }
+
+    fun quitarEnlace(item: Item) {
+        scope.launch {
+            try {
+                withContext(Dispatchers.IO) { quitarPublicoRemoto(rutaDe(item)) }
+                elementos = elementos.map { if (it.nombre == item.nombre) it.copy(publico = null) else it }
+                enlace = null
+                mensaje = "El enlace dejó de funcionar"
+            } catch (e: Exception) {
+                mensaje = "❌ No se pudo quitar el enlace: ${e.message}"
+            }
+        }
+    }
+
     fun borrarItems(items: List<Item>) {
         scope.launch {
             cargando = true
@@ -374,6 +406,15 @@ fun NasScreen() {
                                 Text("⋮", color = Acento, fontSize = 20.sp)
                             }
                             DropdownMenu(expanded = menuSeleccion, onDismissRequest = { menuSeleccion = false }) {
+                                if (seleccion.size == 1) {
+                                    DropdownMenuItem(
+                                        text = { Text("Enlace público") },
+                                        onClick = {
+                                            menuSeleccion = false
+                                            elementos.firstOrNull { it.nombre in seleccion }?.let { abrirEnlace(it) }
+                                        }
+                                    )
+                                }
                                 DropdownMenuItem(
                                     text = { Text("Mover a...") },
                                     onClick = { menuSeleccion = false; aMover = elementos.filter { it.nombre in seleccion } }
@@ -551,7 +592,8 @@ fun NasScreen() {
                             onEliminar = { aBorrar = listOf(item) },
                             onMover = { aMover = listOf(item) },
                             onDetalles = { detalle = item },
-                            onCompartir = { compartir(listOf(item)) }
+                            onCompartir = { compartir(listOf(item)) },
+                            onEnlace = { abrirEnlace(item) }
                         )
                     }
                 }
@@ -700,6 +742,29 @@ fun NasScreen() {
                     enabled = tokenEscrito.isNotEmpty()
                 ) { Text("Guardar") }
             }
+        )
+    }
+
+    enlace?.let { (item, url) ->
+        fun copiar() {
+            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+            cm.setPrimaryClip(android.content.ClipData.newPlainText("Enlace", url))
+            mensaje = "Enlace copiado"
+        }
+        EnlaceDialog(
+            item = item,
+            url = url,
+            onCopiar = { copiar() },
+            onCompartir = {
+                val envio = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_TEXT, url)
+                }
+                context.startActivity(Intent.createChooser(envio, "Enviar enlace"))
+            },
+            onAbrir = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) },
+            onQuitar = { quitarEnlace(item) },
+            onCerrar = { enlace = null }
         )
     }
 

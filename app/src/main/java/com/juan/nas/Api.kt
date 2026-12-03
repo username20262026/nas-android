@@ -27,7 +27,9 @@ data class Item(
     val esCarpeta: Boolean,
     val tamano: Long?,
     val modificado: String?,
-    val subido: String? = modificado
+    val subido: String? = modificado,
+    // Enlace público (sin token) si el archivo o carpeta está compartido
+    val publico: String? = null
 )
 
 // "2026-12-01T18:30:05" -> "01/12/2026 18:30"
@@ -106,7 +108,8 @@ fun listarRemoto(carpeta: String): List<Item> {
             if (o.isNull("tamano")) null else o.getLong("tamano"),
             modificado,
             // Servidores viejos no mandan "subido": usamos la fecha de modificación
-            if (!o.has("subido") || o.isNull("subido")) modificado else o.getString("subido")
+            if (!o.has("subido") || o.isNull("subido")) modificado else o.getString("subido"),
+            if (!o.has("publico") || o.isNull("publico")) null else o.getString("publico")
         )
     }
 }
@@ -201,6 +204,14 @@ fun borrarRemoto(ruta: String) {
 
 fun crearCarpetaRemoto(ruta: String) {
     leerTexto(conexion("/api/crear-carpeta?ruta=${enc(ruta)}", "POST"))
+}
+
+// Crea (o devuelve si ya existe) el enlace público y regresa la URL
+fun hacerPublicoRemoto(ruta: String): String =
+    JSONObject(leerTexto(conexion("/api/publico?ruta=${enc(ruta)}", "POST"))).getString("url")
+
+fun quitarPublicoRemoto(ruta: String) {
+    leerTexto(conexion("/api/publico?ruta=${enc(ruta)}", "DELETE"))
 }
 
 fun moverRemoto(origen: String, destino: String) {
