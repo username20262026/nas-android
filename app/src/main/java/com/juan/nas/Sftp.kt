@@ -157,7 +157,7 @@ fun SftpDialog(onMensaje: (String) -> Unit, onCerrar: () -> Unit) {
                     DatoConexion("En casa", "sftp://${i.usuario}@${i.hostLocal}:${i.puerto}", ::copiar)
                     Text(
                         "Sirve con FileZilla, WinSCP, Cyberduck o el explorador de archivos del teléfono. " +
-                        "Entras al volumen activo del NAS. Para usarlo fuera de casa, abre el puerto ${i.puerto} (TCP) " +
+                        "Verás cada disco del NAS como una carpeta. Para usarlo fuera de casa, abre el puerto ${i.puerto} (TCP) " +
                         "en el router hacia ${i.hostLocal}.",
                         color = Gris, fontSize = 14.sp
                     )
