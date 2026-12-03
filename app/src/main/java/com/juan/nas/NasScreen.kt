@@ -59,6 +59,7 @@ fun NasScreen() {
     var pedirToken by remember { mutableStateOf(TOKEN.isEmpty()) }
     var tokenEscrito by remember { mutableStateOf("") }
     var mostrarAjustes by remember { mutableStateOf(false) }
+    var mostrarSftp by remember { mutableStateOf(false) }
     var backupOn by remember { mutableStateOf(preferencias.getBoolean("backup_activo", false)) }
     var soloWifi by remember { mutableStateOf(preferencias.getBoolean("solo_wifi", true)) }
 
@@ -640,12 +641,26 @@ fun NasScreen() {
                             }
                         )
                     }
+                    Spacer(Modifier.height(16.dp))
+                    HorizontalDivider(color = Borde)
+                    Spacer(Modifier.height(8.dp))
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Servidor SFTP")
+                            Text("Usuario, contraseña y acceso desde Internet", color = Gris, fontSize = 14.sp)
+                        }
+                        TextButton(onClick = { mostrarAjustes = false; mostrarSftp = true }) { Text("Configurar") }
+                    }
                 }
             },
             confirmButton = {
                 TextButton(onClick = { mostrarAjustes = false }) { Text("Listo") }
             }
         )
+    }
+
+    if (mostrarSftp) {
+        SftpDialog(onMensaje = { mensaje = it }, onCerrar = { mostrarSftp = false })
     }
 
     if (mostrarNueva) {

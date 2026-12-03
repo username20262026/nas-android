@@ -214,6 +214,57 @@ fun quitarPublicoRemoto(ruta: String) {
     leerTexto(conexion("/api/publico?ruta=${enc(ruta)}", "DELETE"))
 }
 
+// ---------- Servidor SFTP ----------
+
+data class SftpInfo(
+    val activo: Boolean,
+    val puerto: Int,
+    val usuario: String,
+    val tieneContrasena: Boolean,
+    val hostLocal: String,
+    val hostPublico: String,
+    val huella: String,
+    val escuchando: Boolean,
+    val error: String?,
+    val bloqueadas: Int
+)
+
+private fun sftpDesdeJson(o: JSONObject) = SftpInfo(
+    activo = o.optBoolean("activo"),
+    puerto = o.optInt("puerto", 2222),
+    usuario = o.optString("usuario"),
+    tieneContrasena = o.optBoolean("tiene_contrasena"),
+    hostLocal = o.optString("host_local"),
+    hostPublico = o.optString("host_publico"),
+    huella = o.optString("huella"),
+    escuchando = o.optBoolean("escuchando"),
+    error = if (o.isNull("error")) null else o.optString("error"),
+    bloqueadas = o.optInt("bloqueadas")
+)
+
+fun sftpRemoto(): SftpInfo = sftpDesdeJson(JSONObject(leerTexto(conexion("/api/sftp"))))
+
+// Solo se envía la contraseña si se escribió una nueva
+fun guardarSftpRemoto(activo: Boolean, usuario: String, contrasena: String, puerto: Int): SftpInfo {
+    val cuerpo = JSONObject()
+        .put("activo", activo)
+        .put("usuario", usuario)
+        .put("puerto", puerto)
+    if (contrasena.isNotEmpty()) cuerpo.put("contrasena", contrasena)
+    val c = conexion("/api/sftp", "POST")
+    c.doOutput = true
+    c.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+    c.outputStream.use { it.write(cuerpo.toString().toByteArray()) }
+    if (c.responseCode !in 200..299) {
+        // El servidor explica el motivo en "detail"
+        val detalle = c.errorStream?.bufferedReader()?.readText()?.let {
+            try { JSONObject(it).optString("detail") } catch (e: Exception) { null }
+        }
+        throw Exception(detalle?.takeIf { it.isNotEmpty() } ?: "código ${c.responseCode}")
+    }
+    return sftpDesdeJson(JSONObject(c.inputStream.bufferedReader().readText()))
+}
+
 fun moverRemoto(origen: String, destino: String) {
     leerTexto(conexion("/api/mover?origen=${enc(origen)}&destino=${enc(destino)}", "POST"))
 }
