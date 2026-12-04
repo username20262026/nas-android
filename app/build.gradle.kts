@@ -13,8 +13,8 @@ android {
         applicationId = "com.juan.nas"
         minSdk = 26
         targetSdk = 37
-        versionCode = 19
-        versionName = "2.8"
+        versionCode = 20
+        versionName = "2.9"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

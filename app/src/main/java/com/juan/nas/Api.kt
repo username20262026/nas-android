@@ -226,8 +226,12 @@ data class SftpInfo(
     val huella: String,
     val escuchando: Boolean,
     val error: String?,
-    val bloqueadas: Int
+    val bloqueadas: Int,
+    val ipsBloqueadas: List<IpBloqueada> = emptyList()
 )
+
+// IP bloqueada por intentos fallidos y hasta cuándo ("2026-12-04T13:15:37")
+data class IpBloqueada(val ip: String, val hasta: String)
 
 private fun sftpDesdeJson(o: JSONObject) = SftpInfo(
     activo = o.optBoolean("activo"),
@@ -239,8 +243,17 @@ private fun sftpDesdeJson(o: JSONObject) = SftpInfo(
     huella = o.optString("huella"),
     escuchando = o.optBoolean("escuchando"),
     error = if (o.isNull("error")) null else o.optString("error"),
-    bloqueadas = o.optInt("bloqueadas")
+    bloqueadas = o.optInt("bloqueadas"),
+    ipsBloqueadas = o.optJSONArray("ips_bloqueadas")?.let { arr ->
+        (0 until arr.length()).map {
+            val b = arr.getJSONObject(it)
+            IpBloqueada(b.optString("ip"), b.optString("hasta"))
+        }
+    } ?: emptyList()
 )
+
+fun desbloquearIpRemoto(ip: String): SftpInfo =
+    sftpDesdeJson(JSONObject(leerTexto(conexion("/api/sftp/bloqueo?ip=${enc(ip)}", "DELETE"))))
 
 fun sftpRemoto(): SftpInfo = sftpDesdeJson(JSONObject(leerTexto(conexion("/api/sftp"))))
 

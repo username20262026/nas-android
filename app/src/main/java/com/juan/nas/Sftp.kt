@@ -32,6 +32,7 @@ fun SftpDialog(onMensaje: (String) -> Unit, onCerrar: () -> Unit) {
     var info by remember { mutableStateOf<SftpInfo?>(null) }
     var error by remember { mutableStateOf("") }
     var guardando by remember { mutableStateOf(false) }
+    var desbloqueando by remember { mutableStateOf<String?>(null) }
 
     var activo by remember { mutableStateOf(false) }
     var usuario by remember { mutableStateOf("") }
@@ -81,6 +82,22 @@ fun SftpDialog(onMensaje: (String) -> Unit, onCerrar: () -> Unit) {
                 error = e.message ?: "Error al guardar"
             }
             guardando = false
+        }
+    }
+
+    fun desbloquear(ip: String) {
+        desbloqueando = ip
+        error = ""
+        scope.launch {
+            try {
+                // Solo se actualiza la lista: no se pisan los campos que estés editando
+                info = withContext(Dispatchers.IO) { desbloquearIpRemoto(ip) }
+                onMensaje("✅ IP $ip desbloqueada")
+            } catch (e: Exception) {
+                error = "No se pudo desbloquear: ${e.message}"
+                try { info = withContext(Dispatchers.IO) { sftpRemoto() } } catch (_: Exception) {}
+            }
+            desbloqueando = null
         }
     }
 
@@ -166,9 +183,35 @@ fun SftpDialog(onMensaje: (String) -> Unit, onCerrar: () -> Unit) {
                         Text("Huella del servidor (para verificar la primera conexión):", color = Gris, fontSize = 13.sp)
                         Text(i.huella, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
                     }
-                    if (i.bloqueadas > 0) {
-                        Spacer(Modifier.height(8.dp))
-                        Text("${i.bloqueadas} IP bloqueada(s) por intentos fallidos", color = Rojo, fontSize = 14.sp)
+                }
+
+                if (i != null && i.ipsBloqueadas.isNotEmpty()) {
+                    Spacer(Modifier.height(16.dp))
+                    Text("IPs bloqueadas", fontWeight = FontWeight.Bold)
+                    Text(
+                        "Se bloquean 30 minutos tras 5 contraseñas incorrectas. " +
+                        "Desbloquea solo las que reconozcas.",
+                        color = Gris, fontSize = 13.sp
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    i.ipsBloqueadas.forEach { b ->
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 6.dp)
+                                .background(AcentoSuave, RoundedCornerShape(10.dp))
+                                .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(b.ip, fontFamily = FontFamily.Monospace, fontSize = 14.sp)
+                                Text("hasta las ${b.hasta.substringAfter('T').take(5)}", color = Gris, fontSize = 13.sp)
+                            }
+                            TextButton(
+                                onClick = { desbloquear(b.ip) },
+                                enabled = desbloqueando == null
+                            ) { Text(if (desbloqueando == b.ip) "…" else "Desbloquear") }
+                        }
                     }
                 }
 
