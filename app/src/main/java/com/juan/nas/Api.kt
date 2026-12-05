@@ -301,3 +301,47 @@ fun tamanoArchivo(resolver: ContentResolver, uri: Uri): Long {
     }
     return -1L
 }
+// ---------- Edición: renombrar y editar archivos de texto ----------
+
+val EXTENSIONES_TEXTO = setOf(
+    "txt", "md", "markdown", "rst", "log", "csv", "tsv", "json", "jsonl", "xml", "yaml", "yml",
+    "toml", "ini", "cfg", "conf", "env", "properties", "gradle", "kts", "kt", "java", "py", "js",
+    "mjs", "cjs", "ts", "tsx", "jsx", "c", "h", "cpp", "hpp", "cc", "cs", "go", "rs", "rb", "php",
+    "swift", "dart", "lua", "sh", "bash", "ps1", "bat", "cmd", "sql", "css", "scss", "html", "htm",
+    "vue", "svelte", "r", "m", "pl", "gitignore", "dockerfile", "makefile", "srt", "vtt",
+    "lock", "plist", "pro", "cmake", "gd", "proto", "graphql", "tf", "nix", "sln", "csproj"
+)
+
+fun esTexto(nombre: String): Boolean =
+    nombre.startsWith(".") || nombre.substringAfterLast('.', "").lowercase() in EXTENSIONES_TEXTO
+
+data class TextoRemoto(val texto: String, val codificacion: String, val bom: Boolean)
+
+// Lanza Exception con el mensaje del servidor (p. ej. "No es un archivo de texto")
+private fun errorDe(c: HttpURLConnection): Exception {
+    val detalle = try {
+        JSONObject(c.errorStream?.bufferedReader()?.readText() ?: "").optString("detail")
+    } catch (e: Exception) { "" }
+    return Exception(detalle.ifEmpty { "código ${c.responseCode}" })
+}
+
+fun leerTextoRemoto(ruta: String): TextoRemoto {
+    val c = conexion("/api/texto?ruta=${enc(ruta)}")
+    if (c.responseCode !in 200..299) throw errorDe(c)
+    val o = JSONObject(c.inputStream.bufferedReader(Charsets.UTF_8).readText())
+    return TextoRemoto(o.getString("texto"), o.optString("codificacion", "utf-8"), o.optBoolean("bom", false))
+}
+
+fun guardarTextoRemoto(ruta: String, texto: String, codificacion: String = "utf-8", bom: Boolean = false) {
+    val c = conexion("/api/texto?ruta=${enc(ruta)}", "PUT")
+    c.doOutput = true
+    c.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+    val cuerpo = JSONObject().put("texto", texto).put("codificacion", codificacion).put("bom", bom).toString()
+    c.outputStream.use { it.write(cuerpo.toByteArray(Charsets.UTF_8)) }
+    if (c.responseCode !in 200..299) throw errorDe(c)
+}
+
+fun renombrarRemoto(ruta: String, nombre: String) {
+    val c = conexion("/api/renombrar?ruta=${enc(ruta)}&nombre=${enc(nombre)}", "POST")
+    if (c.responseCode !in 200..299) throw errorDe(c)
+}

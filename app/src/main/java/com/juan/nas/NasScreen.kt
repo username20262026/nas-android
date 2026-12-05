@@ -51,6 +51,12 @@ fun NasScreen() {
     var recarga by remember { mutableStateOf(0) }
     var detalle by remember { mutableStateOf<Item?>(null) }
     var visor by remember { mutableStateOf<Item?>(null) }
+    // Editor de texto: (ruta, nombre, esNuevo)
+    var editando by remember { mutableStateOf<Triple<String, String, Boolean>?>(null) }
+    var aRenombrar by remember { mutableStateOf<Item?>(null) }
+    var nombreRenombrar by remember { mutableStateOf("") }
+    var mostrarNuevoArchivo by remember { mutableStateOf(false) }
+    var nombreNuevoArchivo by remember { mutableStateOf("") }
     var aBorrar by remember { mutableStateOf<List<Item>>(emptyList()) }
     var aMover by remember { mutableStateOf<List<Item>>(emptyList()) }
     var mostrarNueva by remember { mutableStateOf(false) }
@@ -187,6 +193,10 @@ fun NasScreen() {
             visor = item
             return
         }
+        if (esTexto(item.nombre)) {
+            editando = Triple(rutaDe(item), item.nombre, false)
+            return
+        }
         if (trabajoAbrir?.isActive == true) return
         val ruta = rutaDe(item)
         abriendo = Triple(item.nombre, 0L, item.tamano ?: -1L)
@@ -290,6 +300,38 @@ fun NasScreen() {
                 recarga++
             }
             cargando = false
+        }
+    }
+
+    fun renombrarItem(item: Item, nombre: String) {
+        scope.launch {
+            cargando = true
+            try {
+                withContext(Dispatchers.IO) { renombrarRemoto(rutaDe(item), nombre) }
+                mensaje = "✅ Renombrado: $nombre"
+                seleccion = emptySet()
+            } catch (e: Exception) {
+                mensaje = "❌ No se pudo renombrar: ${e.message}"
+            }
+            recarga++
+            cargando = false
+        }
+    }
+
+    fun crearArchivo(nombre: String) {
+        if (elementos.any { it.nombre.equals(nombre, ignoreCase = true) }) {
+            mensaje = "❌ Ya existe un elemento con ese nombre"
+            return
+        }
+        val ruta = if (carpeta.isEmpty()) nombre else "$carpeta/$nombre"
+        scope.launch {
+            try {
+                withContext(Dispatchers.IO) { guardarTextoRemoto(ruta, "") }
+                recarga++
+                editando = Triple(ruta, nombre, true)
+            } catch (e: Exception) {
+                mensaje = "❌ No se pudo crear el archivo: ${e.message}"
+            }
         }
     }
 
@@ -407,6 +449,26 @@ fun NasScreen() {
                                 Text("⋮", color = Acento, fontSize = 20.sp)
                             }
                             DropdownMenu(expanded = menuSeleccion, onDismissRequest = { menuSeleccion = false }) {
+                                val unico = if (seleccion.size == 1) elementos.firstOrNull { it.nombre in seleccion } else null
+                                if (unico != null && !unico.esCarpeta) {
+                                    DropdownMenuItem(
+                                        text = { Text("Editar") },
+                                        onClick = {
+                                            menuSeleccion = false
+                                            editando = Triple(rutaDe(unico), unico.nombre, false)
+                                        }
+                                    )
+                                }
+                                if (unico != null) {
+                                    DropdownMenuItem(
+                                        text = { Text("Renombrar") },
+                                        onClick = {
+                                            menuSeleccion = false
+                                            nombreRenombrar = unico.nombre
+                                            aRenombrar = unico
+                                        }
+                                    )
+                                }
                                 if (seleccion.size == 1) {
                                     DropdownMenuItem(
                                         text = { Text("Enlace público") },
@@ -542,6 +604,9 @@ fun NasScreen() {
                     }
                 }
                 if (!modoSeleccion) {
+                    TextButton(onClick = { nombreNuevoArchivo = "nuevo.txt"; mostrarNuevoArchivo = true }) {
+                        Text("+ Archivo", color = Acento, fontWeight = FontWeight.Medium, fontSize = 16.sp)
+                    }
                     TextButton(onClick = { nombreNueva = ""; mostrarNueva = true }) {
                         Text("+ Carpeta", color = Acento, fontWeight = FontWeight.Medium, fontSize = 16.sp)
                     }
@@ -706,6 +771,72 @@ fun NasScreen() {
 
     abriendo?.let { (nombre, bajado, total) ->
         AbriendoDialog(nombre, bajado, total, onCancelar = { trabajoAbrir?.cancel(); abriendo = null })
+    }
+
+    editando?.let { (ruta, nombre, nuevo) ->
+        EditorDialog(
+            ruta = ruta,
+            nombre = nombre,
+            nuevo = nuevo,
+            onGuardado = { recarga++ },
+            onCerrar = { editando = null }
+        )
+    }
+
+    aRenombrar?.let { item ->
+        AlertDialog(
+            onDismissRequest = { aRenombrar = null },
+            title = { Text("Renombrar", fontWeight = FontWeight.Bold) },
+            text = {
+                OutlinedTextField(
+                    value = nombreRenombrar,
+                    onValueChange = { nombreRenombrar = it.replace("/", "").replace("\\", "") },
+                    singleLine = true,
+                    label = { Text("Nuevo nombre") }
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val nombre = nombreRenombrar.trim()
+                        aRenombrar = null
+                        renombrarItem(item, nombre)
+                    },
+                    enabled = nombreRenombrar.isNotBlank() && nombreRenombrar.trim() != item.nombre
+                ) { Text("Renombrar") }
+            },
+            dismissButton = {
+                TextButton(onClick = { aRenombrar = null }) { Text("Cancelar") }
+            }
+        )
+    }
+
+    if (mostrarNuevoArchivo) {
+        AlertDialog(
+            onDismissRequest = { mostrarNuevoArchivo = false },
+            title = { Text("Nuevo archivo de texto", fontWeight = FontWeight.Bold) },
+            text = {
+                OutlinedTextField(
+                    value = nombreNuevoArchivo,
+                    onValueChange = { nombreNuevoArchivo = it.replace("/", "").replace("\\", "") },
+                    singleLine = true,
+                    label = { Text("Nombre (p. ej. notas.txt)") }
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val nombre = nombreNuevoArchivo.trim()
+                        mostrarNuevoArchivo = false
+                        crearArchivo(nombre)
+                    },
+                    enabled = nombreNuevoArchivo.isNotBlank()
+                ) { Text("Crear") }
+            },
+            dismissButton = {
+                TextButton(onClick = { mostrarNuevoArchivo = false }) { Text("Cancelar") }
+            }
+        )
     }
 
     visor?.let { item ->
